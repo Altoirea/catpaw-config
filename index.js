@@ -22186,6 +22186,10 @@ var k = String(ep), now = Date.now(), c = XF_TICKET[k];
 if (!force && c && (now - c.at) < 6 * 60 * 1000 && (!c.exp || c.exp * 1000 > now + 120000)) return Promise.resolve(c);
 return xfApi(XF.base + "/functions/v1/issue-web-playback", { body: { action: "fallback", episode_id: Number(ep) }, timeout: 15000 }).then(function (r) {
 var j = js(r.body) || {};
+if (j.error === "rate_limited") {
+var w = Number(j.retry_after || 0);
+return { mp4: [], hls: "", sizes: {}, finals: {}, exp: 0, at: now, err: "上游取流接口限流" + (w > 0 ? "，约 " + Math.ceil(w / 60) + " 分钟后恢复" : "，请稍后再试") + "（不是线路或 cookie 问题）" };
+}
 var main = j.url ? String(j.url) : "";
 var mp4 = [], hls = "", sizes = {};
 (j.candidates || []).forEach(function (x) {
@@ -25754,7 +25758,7 @@ function ytFilters(ext) {
           var rec = null;
           try { rec = await xfTicket(ep); } catch (e0) { rec = null; }
           if (!rec || (!rec.mp4.length && !rec.hls)) {
-            return playObj("", { ua: uaOf(req), error: "稀饭：该集暂无可播片源" });
+            return playObj("", { ua: uaOf(req), error: "稀饭：" + ((rec && rec.err) || "该集暂无可播片源") });
           }
 
           /* 备用-1：先验证 HLS 健康度，坏线自动回落主线，绝不让用户空等 */
