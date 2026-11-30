@@ -1,5 +1,5 @@
 
-var __EXT_URLS = ["https://cdn.jsdelivr.net/gh/tao200672/catpaw-config@main/local-sources.09c78744.js.gz", "https://raw.githubusercontent.com/tao200672/catpaw-config/main/local-sources.09c78744.js.gz", "https://gitee.com/kishuto/catpaw-config/raw/master/local-sources.09c78744.js.gz"];
+var __EXT_URLS = ["https://cdn.jsdelivr.net/gh/Altoirea/catpaw-config@main/local-sources.09c78744.js.gz", "https://raw.githubusercontent.com/Altoirea/catpaw-config/main/local-sources.09c78744.js.gz", "https://gitee.com/kishuto/catpaw-config/raw/master/local-sources.09c78744.js.gz"];
 var __EXT_URL = __EXT_URLS[0];
 var __EXT_SHA256 = "09c78744be02cbae387ffb246e467be8bc5bfb1f906ba4c9a866d675ad41c4de";
 var __extSites = null, __extPromise = null;
