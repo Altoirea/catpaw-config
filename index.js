@@ -23233,15 +23233,31 @@ async function ytParse(raw) {
   return "";
 }
 
-function ytGetJson(path, params) {
+function ytGetJson(path, params, tries) {
   var url = YT.host + "/api.php/app/" + path + (path.indexOf("?") >= 0 ? "&" : "?") + qs(params || {});
-  return get(url, { "User-Agent": YT.ua, Referer: YT.host + "/" }, 20000).then(function (res) {
-    var j = js((res && res.body) || "");
-    if (!j || typeof j !== "object") throw new Error("影探接口无响应");
-    var code = ytText(j.code);
-    if (code && code !== "1" && code !== "200") throw new Error("影探接口 code=" + code + " " + ytText(j.msg));
-    return j;
-  });
+  /* 2026-12 起源站对大响应（index_video 约 60KB）在 identity 编码下会被链路重置，
+     实测 identity 成功率 2/8、gzip 7/8。所以先要 gzip；宿主不解压时 js() 会拿不到
+     对象，再退回 identity。失败重试一次，覆盖偶发断连。 */
+  function once(gz) {
+    var h = { "User-Agent": YT.ua, Referer: YT.host + "/" };
+    if (gz) h["Accept-Encoding"] = "gzip";
+    return get(url, h, 12000).then(function (res) {
+      var j = js((res && res.body) || "");
+      if (!j || typeof j !== "object") throw new Error("影探接口无响应");
+      var code = ytText(j.code);
+      if (code && code !== "1" && code !== "200") throw new Error("影探接口 code=" + code + " " + ytText(j.msg));
+      return j;
+    });
+  }
+  function attempt(left) {
+    return once(true).catch(function () {
+      return once(false).catch(function (e) {
+        if (left <= 1) throw e;
+        return ytSleep(300).then(function () { return attempt(left - 1); });
+      });
+    });
+  }
+  return attempt(tries === undefined ? 2 : tries);
 }
 
 function ytVod(it) {
@@ -23551,7 +23567,20 @@ function ytFilters(ext) {
             }
           }
           out.list = rows;
-        } catch (err) { /* 首页推荐拉不到不影响进分类 */ }
+        } catch (err) {
+          /* index_video 常被链路重置：用第一个分类首页补位，避免首屏空白 */
+          try {
+            if (classes.length) {
+              var d0 = await ytGetJson("video", { tid: classes[0].type_id, pg: "1", limit: "18" });
+              var l0 = Array.isArray(d0.list) ? d0.list : [], r0 = [];
+              for (var q = 0; q < l0.length && r0.length < 18; q++) {
+                var o0 = ytVod(l0[q]);
+                if (o0) r0.push(o0);
+              }
+              out.list = r0;
+            }
+          } catch (e2) { /* 仍然失败就保持空列表 */ }
+        }
         return out;
       });
 
